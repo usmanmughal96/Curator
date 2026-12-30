@@ -30,4 +30,4 @@ jobs:
         run: uv sync --extra text_cpu --group test
 
       - name: Run targeted writer tests
-        run: uv run pytest --cpu tests/stages/text/io/writer/test_jsonl.py tests/stages/text/io/writer/test_parquet.py
+        run: uv run pytest tests/stages/text/io/writer/test_jsonl.py tests/stages/text/io/writer/test_parquet.py
