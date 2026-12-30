@@ -368,7 +368,7 @@ class TestJsonlWriterPipelineLifecycle:
         )
         executor = mock.Mock()
 
-        with pytest.raises(ValueError, match="mode='overwrite'.*checkpoint_path"):
+        with pytest.raises(ValueError, match=r"mode='overwrite'.*checkpoint_path"):
             pipeline.run(executor=executor, checkpoint_path=checkpoint_path)
 
         with open(marker, encoding="utf-8") as output:
