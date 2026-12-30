@@ -290,13 +290,6 @@ class Pipeline:
             if callable(validate_pipeline_run):
                 validate_pipeline_run(checkpoint_path=checkpoint_path)
 
-        # Prepare output modes on the driver, before stages are serialized to
-        # workers. Runs without checkpointing retain the existing overwrite behavior.
-        for stage in self.stages:
-            prepare_pipeline_run = getattr(stage, "_prepare_pipeline_run", None)
-            if callable(prepare_pipeline_run):
-                prepare_pipeline_run()
-
         if executor is None:
             from nemo_curator.backends.xenna import XennaExecutor
 
@@ -348,6 +341,26 @@ class Pipeline:
                 total_shards=slurm_array.total_shards,
                 minimum_shard_index=slurm_array.minimum_shard_index,
             )
+
+        # A resumable run requires an already-started Ray cluster. Check this
+        # before applying writer modes so a configuration error cannot erase output.
+        if checkpoint_path is not None:
+            import os
+
+            if not os.environ.get("RAY_ADDRESS"):
+                msg = (
+                    "Resumability (checkpoint_path) requires a Ray cluster started before pipeline.run() — "
+                    "start one with RayClient().start() (or the SLURM Ray client). Without a pre-existing "
+                    "cluster the checkpoint actor would be torn down with this run's Ray session."
+                )
+                raise RuntimeError(msg)
+
+        # Apply writer output modes only after pipeline, executor, inference-server,
+        # and SLURM preflight validation has completed, immediately before execution.
+        for stage in self.stages:
+            prepare_pipeline_run = getattr(stage, "_prepare_pipeline_run", None)
+            if callable(prepare_pipeline_run):
+                prepare_pipeline_run()
 
         if checkpoint_path is None:
             result = executor.execute(self.stages, initial_tasks)
