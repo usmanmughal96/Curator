@@ -50,6 +50,30 @@ def _append_input_requirements(lines: list[str], input_specs: StageInputSpecs) -
             lines.append(f"      Required columns: {', '.join(required_cols)}")
 
 
+def _prepare_pipeline_stages(stages: list[ProcessingStage]) -> None:
+    """Apply deferred writer output modes after pipeline preflight."""
+    for stage in stages:
+        prepare = getattr(stage, "_prepare_pipeline_run", None)
+        if callable(prepare):
+            prepare()
+
+
+def _validate_checkpoint_runtime(checkpoint_path: Path | None) -> None:
+    """Fail before destructive writer setup when resumability cannot start."""
+    if checkpoint_path is None:
+        return
+
+    import os
+
+    if not os.environ.get("RAY_ADDRESS"):
+        msg = (
+            "Resumability (checkpoint_path) requires a Ray cluster started before pipeline.run() — "
+            "start one with RayClient().start() (or the SLURM Ray client). Without a pre-existing "
+            "cluster the checkpoint actor would be torn down with this run's Ray session."
+        )
+        raise RuntimeError(msg)
+
+
 def assign_root_task_ids(initial_tasks: list[Task]) -> list[Task]:
     """Assign root ``task_id``s to user-provided initial tasks.
 
@@ -342,25 +366,9 @@ class Pipeline:
                 minimum_shard_index=slurm_array.minimum_shard_index,
             )
 
-        # A resumable run requires an already-started Ray cluster. Check this
-        # before applying writer modes so a configuration error cannot erase output.
-        if checkpoint_path is not None:
-            import os
-
-            if not os.environ.get("RAY_ADDRESS"):
-                msg = (
-                    "Resumability (checkpoint_path) requires a Ray cluster started before pipeline.run() — "
-                    "start one with RayClient().start() (or the SLURM Ray client). Without a pre-existing "
-                    "cluster the checkpoint actor would be torn down with this run's Ray session."
-                )
-                raise RuntimeError(msg)
-
-        # Apply writer output modes only after pipeline, executor, inference-server,
-        # and SLURM preflight validation has completed, immediately before execution.
-        for stage in self.stages:
-            prepare_pipeline_run = getattr(stage, "_prepare_pipeline_run", None)
-            if callable(prepare_pipeline_run):
-                prepare_pipeline_run()
+        # Do not mutate outputs until all pipeline preflight checks have passed.
+        _validate_checkpoint_runtime(checkpoint_path)
+        _prepare_pipeline_stages(self.stages)
 
         if checkpoint_path is None:
             result = executor.execute(self.stages, initial_tasks)
