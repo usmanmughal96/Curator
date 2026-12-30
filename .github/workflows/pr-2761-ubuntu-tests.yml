@@ -1,0 +1,33 @@
+name: PR 2761 Ubuntu CPU tests
+
+on:
+  push:
+    branches:
+      - ci/validate-pr-2761-ubuntu
+
+permissions:
+  contents: read
+
+jobs:
+  writer-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out contribution
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install CPU text and test dependencies
+        run: uv sync --extra text_cpu --group test
+
+      - name: Run targeted writer tests
+        run: uv run pytest --cpu tests/stages/text/io/writer/test_jsonl.py tests/stages/text/io/writer/test_parquet.py
