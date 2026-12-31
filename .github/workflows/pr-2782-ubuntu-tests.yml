@@ -1,0 +1,39 @@
+name: PR 2782 Xenna worker-cap Ubuntu tests
+
+on:
+  push:
+    branches:
+      - ci/xenna-worker-cap-2782-ubuntu
+
+permissions:
+  contents: read
+
+jobs:
+  xenna-worker-cap-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out contribution
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install test dependencies
+        run: uv sync --group test
+
+      - name: Run Xenna executor regression tests
+        run: uv run pytest -q tests/backends/test_xenna_executor.py
+
+      - name: Run Ruff on changed Python files
+        run: uv run --group linting ruff check nemo_curator/backends/xenna/executor.py tests/backends/test_xenna_executor.py
+
+      - name: Check formatting on changed Python files
+        run: uv run --group linting ruff format --check nemo_curator/backends/xenna/executor.py tests/backends/test_xenna_executor.py
