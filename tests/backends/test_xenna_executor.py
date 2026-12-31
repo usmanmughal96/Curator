@@ -53,6 +53,10 @@ def test_xenna_executor_rejects_unsupported_max_workers_per_stage() -> None:
         XennaExecutor(config={"max_workers_per_stage": 8})
 
 
+def test_xenna_executor_accepts_none_max_workers_per_stage() -> None:
+    XennaExecutor(config={"max_workers_per_stage": None})
+
+
 def test_xenna_executor_uses_stage_num_workers_when_xenna_spec_has_no_worker_sizing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

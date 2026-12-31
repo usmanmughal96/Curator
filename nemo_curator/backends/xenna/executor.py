@@ -51,7 +51,7 @@ class XennaExecutor(BaseExecutor):
                 Not supported by XennaExecutor. Raises an error if set to True.
         """
         super().__init__(config, ignore_head_node)
-        if "max_workers_per_stage" in self.config:
+        if self.config.get("max_workers_per_stage") is not None:
             msg = (
                 "`max_workers_per_stage` is not supported by XennaExecutor; it was previously documented "
                 "but is not forwarded to Cosmos-Xenna. Set a fixed worker count per stage with "
